@@ -1,9 +1,10 @@
 /**
- * MotionKit Web – speicheroptimierte Version
+ * MotionKit Web – Version 0.0.3
  * Calliope mini V2 / MotionKitV2
  *
  * Direkte I2C-Motorsteuerung
  * Pfeiltasten und Joystick über Bluetooth-UART
+ * LED und RGB-LED
  */
 //% color="#81C7F5" icon="\uf085" block="MotionKit Web"
 namespace motionkitweb {
@@ -35,6 +36,22 @@ namespace motionkitweb {
         Rechts = 3
     }
 
+    export enum LED {
+        //% block="links"
+        Links = 0,
+        //% block="rechts"
+        Rechts = 1,
+        //% block="beide"
+        Beide = 2
+    }
+
+    export enum Zustand {
+        //% block="AN"
+        An = 1,
+        //% block="AUS"
+        Aus = 0
+    }
+
     let webGestartet = false
     let letzteNachricht = 0
     let motorenAktiv = false
@@ -49,11 +66,13 @@ namespace motionkitweb {
     let joystickTimeout = 250
 
     // Direkte I2C-Motorsteuerung
+
     function einzelmotor(
         motor: Motor,
         richtung: Richtung,
         tempo: number
     ): void {
+
         tempo = Math.constrain(Math.round(tempo), 0, 255)
 
         let daten = pins.createBuffer(3)
@@ -66,8 +85,10 @@ namespace motionkitweb {
     }
 
     function stoppen(): void {
+
         einzelmotor(Motor.Links, Richtung.Vorwaerts, 0)
         einzelmotor(Motor.Rechts, Richtung.Vorwaerts, 0)
+
         motorenAktiv = false
     }
 
@@ -84,6 +105,7 @@ namespace motionkitweb {
         richtung: Richtung,
         tempo: number
     ): void {
+
         if (motor == Motor.Links || motor == Motor.Beide) {
             einzelmotor(Motor.Links, richtung, tempo)
         }
@@ -93,14 +115,69 @@ namespace motionkitweb {
         }
 
         if (tempo > 0) {
+
             motorenAktiv = true
             letzteNachricht = input.runningTime()
+
         } else if (motor == Motor.Beide) {
+
             motorenAktiv = false
         }
     }
 
+    // LED-Steuerung über I2C
+
+    function ledRegister(
+        register: number,
+        wert: number
+    ): void {
+
+        let daten = pins.createBuffer(2)
+
+        daten[0] = register
+        daten[1] = wert
+
+        pins.i2cWriteBuffer(0x10, daten)
+    }
+
+    /**
+     * Fahrzeug-LEDs ein- und ausschalten.
+     */
+    //% blockId=motionkitweb_led
+    //% block="LED %led %zustand"
+    //% weight=60
+    export function led(
+        led: LED,
+        zustand: Zustand
+    ): void {
+
+        if (led == LED.Links || led == LED.Beide) {
+            ledRegister(0x0B, zustand)
+        }
+
+        if (led == LED.Rechts || led == LED.Beide) {
+            ledRegister(0x0C, zustand)
+        }
+    }
+
+    /**
+     * Farbe der RGB-LED einstellen.
+     */
+    //% blockId=motionkitweb_rgb
+    //% block="RGB-LED %farbe"
+    //% farbe.shadow="colorNumberPicker"
+    //% weight=50
+    export function rgbLed(farbe: number): void {
+
+        ledRegister(0x18, (farbe >> 16) & 255)
+        ledRegister(0x19, (farbe >> 8) & 255)
+        ledRegister(0x1A, farbe & 255)
+    }
+
+    // Automatische Joysticksteuerung
+
     function joystickMotoren(x: number, y: number): void {
+
         x = Math.constrain(x, -100, 100)
         y = Math.constrain(y, -100, 100)
 
@@ -142,11 +219,13 @@ namespace motionkitweb {
     }
 
     function joystickAuswerten(text: string): boolean {
+
         while (text.length > 0 && text.charAt(0) == "X") {
             text = text.substr(1)
         }
 
         let komma = text.indexOf(",Y")
+
         if (komma < 0) return false
 
         let xText = text.substr(0, komma)
@@ -154,8 +233,10 @@ namespace motionkitweb {
 
         if (xText.length < 2 || yText.length < 2) return false
 
-        if ((xText.charAt(0) != "+" && xText.charAt(0) != "-") ||
-            (yText.charAt(0) != "+" && yText.charAt(0) != "-")) {
+        if (
+            (xText.charAt(0) != "+" && xText.charAt(0) != "-") ||
+            (yText.charAt(0) != "+" && yText.charAt(0) != "-")
+        ) {
             return false
         }
 
@@ -169,6 +250,7 @@ namespace motionkitweb {
         letzteNachricht = input.runningTime()
 
         joystickMotoren(x, y)
+
         return true
     }
 
@@ -179,36 +261,52 @@ namespace motionkitweb {
     //% block="Web-Bluetooth starten"
     //% weight=80
     export function webBluetoothStarten(): void {
+
         if (webGestartet) return
+
         webGestartet = true
 
         stoppen()
+
         bluetooth.startUartService()
 
         bluetooth.onBluetoothDisconnected(function () {
+
             stoppen()
             joystickAktiv = false
+
         })
 
         control.inBackground(function () {
+
             while (true) {
+
                 let befehl = bluetooth.uartReadUntil("\n")
+
                 befehl = befehl.trim()
 
                 if (!joystickAuswerten(befehl)) {
+
                     let taste = -1
 
-                    if (befehl == "up") taste = WebTaste.Hoch
-                    else if (befehl == "down") taste = WebTaste.Runter
-                    else if (befehl == "left") taste = WebTaste.Links
-                    else if (befehl == "right") taste = WebTaste.Rechts
+                    if (befehl == "up") {
+                        taste = WebTaste.Hoch
+                    } else if (befehl == "down") {
+                        taste = WebTaste.Runter
+                    } else if (befehl == "left") {
+                        taste = WebTaste.Links
+                    } else if (befehl == "right") {
+                        taste = WebTaste.Rechts
+                    }
 
                     if (taste >= 0) {
+
                         joystickAktiv = false
                         aktuelleTaste = taste
                         letzteNachricht = input.runningTime()
 
                         for (let i = 0; i < ereignisse.length; i++) {
+
                             if (ereignisse[i] == taste) {
                                 funktionen[i]()
                             }
@@ -220,21 +318,31 @@ namespace motionkitweb {
             }
         })
 
+        // Sicherheitsabschaltung
+
         control.inBackground(function () {
+
             while (true) {
+
                 if (motorenAktiv) {
+
                     let zeit = fahrzeit
 
                     if (joystickAktiv) {
+
                         zeit = joystickTimeout
+
                     } else if (
                         aktuelleTaste == WebTaste.Links ||
                         aktuelleTaste == WebTaste.Rechts
                     ) {
+
                         zeit = drehzeit
                     }
 
-                    if (input.runningTime() - letzteNachricht >= zeit) {
+                    if (
+                        input.runningTime() - letzteNachricht >= zeit
+                    ) {
                         stoppen()
                     }
                 }
@@ -254,6 +362,7 @@ namespace motionkitweb {
         taste: WebTaste,
         handler: () => void
     ): void {
+
         ereignisse.push(taste)
         funktionen.push(handler)
     }
