@@ -1,6 +1,6 @@
 {
     "name": "motionkit-web",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "description": "Web-Bluetooth-Steuerung für MotionKit mit Calliope mini V2",
     "dependencies": {
         "core": "*",
