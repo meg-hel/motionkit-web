@@ -4,7 +4,7 @@
  *
  * Direkte I2C-Motorsteuerung
  * Pfeiltasten und Joystick über Bluetooth-UART
- * LED und RGB-LED
+ * LEDs vorne und RGB-LEDs unten
  */
 //% color="#81C7F5" icon="\uf085" block="MotionKit Web"
 namespace motionkitweb {
@@ -141,10 +141,11 @@ namespace motionkitweb {
     }
 
     /**
-     * Fahrzeug-LEDs ein- und ausschalten.
+     * Die vorderen LEDs des MotionKit
+     * ein- und ausschalten.
      */
     //% blockId=motionkitweb_led
-    //% block="LED %led %zustand"
+    //% block="LEDs vorne %led %zustand"
     //% weight=60
     export function led(
         led: LED,
@@ -161,10 +162,11 @@ namespace motionkitweb {
     }
 
     /**
-     * Farbe der RGB-LED einstellen.
+     * Farbe der RGB-LEDs auf der
+     * Unterseite des MotionKit einstellen.
      */
     //% blockId=motionkitweb_rgb
-    //% block="RGB-LED %farbe"
+    //% block="RGB-LEDs unten %farbe"
     //% farbe.shadow="colorNumberPicker"
     //% weight=50
     export function rgbLed(farbe: number): void {
