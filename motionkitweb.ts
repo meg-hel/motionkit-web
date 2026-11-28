@@ -189,8 +189,11 @@ namespace motionkitweb {
         letzteNachricht = input.runningTime()
 
         joystickMotoren(x, y)
-        return true
+   return true
     }
+
+    /**
+     * Web-Bluetooth UART starten.
      */
     //% blockId=motionkitweb_bluetooth
     //% block="Web-Bluetooth starten"
