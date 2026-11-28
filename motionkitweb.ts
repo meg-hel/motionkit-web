@@ -1,10 +1,9 @@
-
 /**
- * MotionKit – Motorsteuerung und Web-Bluetooth
+ * MotionKit Web – speicheroptimierte Version
  * Calliope mini V2 / MotionKitV2
  *
- * Joystick-Protokoll: X+25,Y-40\n
- * Motoren über MotionKit-I2C-Steuerung
+ * Direkte I2C-Motorsteuerung
+ * Pfeiltasten und Joystick über Bluetooth-UART
  */
 //% color="#81C7F5" icon="\uf085" block="MotionKit Web"
 namespace motionkitweb {
@@ -49,11 +48,7 @@ namespace motionkitweb {
     let totzone = 10
     let joystickTimeout = 250
 
-    function stoppen(): void {
-        maqueen.motorStop(maqueen.Motors.All)
-        motorenAktiv = false
-    }
-
+    // Direkte I2C-Motorsteuerung
     function einzelmotor(
         motor: Motor,
         richtung: Richtung,
@@ -61,19 +56,19 @@ namespace motionkitweb {
     ): void {
         tempo = Math.constrain(Math.round(tempo), 0, 255)
 
-        let m = motor == Motor.Links
-            ? maqueen.Motors.M1
-            : maqueen.Motors.M2
+        let daten = pins.createBuffer(3)
 
-        let r = richtung == Richtung.Vorwaerts
-            ? maqueen.Dir.CW
-            : maqueen.Dir.CCW
+        daten[0] = motor == Motor.Links ? 0x00 : 0x02
+        daten[1] = tempo == 0 ? 0 : richtung
+        daten[2] = tempo
 
-        if (tempo == 0) {
-            maqueen.motorStop(m)
-        } else {
-            maqueen.motorRun(m, r, tempo)
-        }
+        pins.i2cWriteBuffer(0x10, daten)
+    }
+
+    function stoppen(): void {
+        einzelmotor(Motor.Links, Richtung.Vorwaerts, 0)
+        einzelmotor(Motor.Rechts, Richtung.Vorwaerts, 0)
+        motorenAktiv = false
     }
 
     /**
@@ -92,6 +87,7 @@ namespace motionkitweb {
         if (motor == Motor.Links || motor == Motor.Beide) {
             einzelmotor(Motor.Links, richtung, tempo)
         }
+
         if (motor == Motor.Rechts || motor == Motor.Beide) {
             einzelmotor(Motor.Rechts, richtung, tempo)
         }
@@ -145,32 +141,6 @@ namespace motionkitweb {
         motorenAktiv = true
     }
 
-       function joystickZahl(text: string): number {
-        if (text.length < 2 || text.length > 4) return 999
-
-        let vorzeichen = text.charAt(0)
-
-        if (vorzeichen != "+" && vorzeichen != "-") {
-            return 999
-        }
-
-        let zahl = 0
-
-        for (let i = 1; i < text.length; i++) {
-            let ziffer = text.charCodeAt(i) - 48
-
-            if (ziffer < 0 || ziffer > 9) {
-                return 999
-            }
-
-            zahl = zahl * 10 + ziffer
-        }
-
-        if (zahl > 100) return 999
-
-        return vorzeichen == "-" ? -zahl : zahl
-    }
-
     function joystickAuswerten(text: string): boolean {
         while (text.length > 0 && text.charAt(0) == "X") {
             text = text.substr(1)
@@ -179,17 +149,27 @@ namespace motionkitweb {
         let komma = text.indexOf(",Y")
         if (komma < 0) return false
 
-        let x = joystickZahl(text.substr(0, komma))
-        let y = joystickZahl(text.substr(komma + 2))
+        let xText = text.substr(0, komma)
+        let yText = text.substr(komma + 2)
 
-        if (x == 999 || y == 999) return false
+        if (xText.length < 2 || yText.length < 2) return false
+
+        if ((xText.charAt(0) != "+" && xText.charAt(0) != "-") ||
+            (yText.charAt(0) != "+" && yText.charAt(0) != "-")) {
+            return false
+        }
+
+        let x = parseFloat(xText)
+        let y = parseFloat(yText)
+
+        if (isNaN(x) || isNaN(y)) return false
 
         joystickAktiv = true
         aktuelleTaste = -1
         letzteNachricht = input.runningTime()
 
         joystickMotoren(x, y)
-   return true
+        return true
     }
 
     /**
