@@ -145,6 +145,32 @@ namespace motionkitweb {
         motorenAktiv = true
     }
 
+       function joystickZahl(text: string): number {
+        if (text.length < 2 || text.length > 4) return 999
+
+        let vorzeichen = text.charAt(0)
+
+        if (vorzeichen != "+" && vorzeichen != "-") {
+            return 999
+        }
+
+        let zahl = 0
+
+        for (let i = 1; i < text.length; i++) {
+            let ziffer = text.charCodeAt(i) - 48
+
+            if (ziffer < 0 || ziffer > 9) {
+                return 999
+            }
+
+            zahl = zahl * 10 + ziffer
+        }
+
+        if (zahl > 100) return 999
+
+        return vorzeichen == "-" ? -zahl : zahl
+    }
+
     function joystickAuswerten(text: string): boolean {
         while (text.length > 0 && text.charAt(0) == "X") {
             text = text.substr(1)
@@ -153,20 +179,10 @@ namespace motionkitweb {
         let komma = text.indexOf(",Y")
         if (komma < 0) return false
 
-        let xText = text.substr(0, komma)
-        let yText = text.substr(komma + 2)
+        let x = joystickZahl(text.substr(0, komma))
+        let y = joystickZahl(text.substr(komma + 2))
 
-        if (xText.length < 2 || yText.length < 2) return false
-
-        if ((xText.charAt(0) != "+" && xText.charAt(0) != "-") ||
-            (yText.charAt(0) != "+" && yText.charAt(0) != "-")) {
-            return false
-        }
-
-        let x = parseFloat(xText)
-        let y = parseFloat(yText)
-
-        if (isNaN(x) || isNaN(y)) return false
+        if (x == 999 || y == 999) return false
 
         joystickAktiv = true
         aktuelleTaste = -1
@@ -175,9 +191,6 @@ namespace motionkitweb {
         joystickMotoren(x, y)
         return true
     }
-
-    /**
-     * Web-Bluetooth UART starten.
      */
     //% blockId=motionkitweb_bluetooth
     //% block="Web-Bluetooth starten"
